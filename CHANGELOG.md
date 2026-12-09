@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Renamed departure slots to **Next departure**, **Following departure**, and **Later departure**.
+- Added stable automation attributes for line, direction, countdown, scheduled/predicted departure, delay, journey ID, and arrival estimate.
+- Added automatic removal of legacy duplicate sensor entities.
+
 ## 1.0.0 — 2026-12-09
 
 - Renamed the integration to **SZKT Megállóóra**.

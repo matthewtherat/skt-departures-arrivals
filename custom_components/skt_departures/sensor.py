@@ -19,7 +19,7 @@ from .const import DESTINATION_ID, DESTINATION_NAME, DOMAIN, LINE, MODE, STOP_ID
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = hass.data[DOMAIN][entry.entry_id]
     registry = er.async_get(hass)
-    for kind in ("next", "minutes", "status", "departures"):
+    for kind in ("next", "minutes", "status", "departures", "duration", "arrival"):
         entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_{kind}")
         if entity_id:
             registry.async_remove(entity_id)
@@ -146,6 +146,7 @@ class SktDepartureSensor(CoordinatorEntity, SensorEntity):
         self._index = index
         self._attr_unique_id = f"{entry.entry_id}_departure_{index + 1}"
         self._attr_translation_key = f"departure_{index + 1}"
+        self._attr_native_unit_of_measurement = UnitOfTime.MINUTES
         self._attr_icon = "mdi:bus-clock"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
@@ -168,25 +169,12 @@ class SktDepartureSensor(CoordinatorEntity, SensorEntity):
         if departure is None:
             return None
         seconds = (departure["predicted"].astimezone(timezone.utc) - dt_util.utcnow()).total_seconds()
-        minutes = max(0, ceil(seconds / 60))
-        row = departure["row"]
-        delay = departure["delay_minutes"]
-        if delay is not None and delay > 0:
-            status = f"Late {delay} min"
-        elif delay is not None:
-            status = "On time"
-        else:
-            status = "Unknown"
-        return f"{self._entry.data[STOP_NAME]} | {row.line} → {row.terminus} | {minutes} min | {status}"
+        return max(0, ceil(seconds / 60))
 
     @property
     def extra_state_attributes(self):
         departure = self._departure()
-        attributes = {
-            "departure_stop": self._entry.data[STOP_NAME],
-            "line": self._entry.data[LINE],
-            "direction": self._entry.data[TERMINUS],
-        }
+        attributes = {}
         if departure is None:
             return attributes
 
@@ -194,7 +182,14 @@ class SktDepartureSensor(CoordinatorEntity, SensorEntity):
         delay = departure["delay_minutes"]
         status = "Late" if delay is not None and delay > 0 else "On time" if delay is not None else "Unknown"
         vehicle = departure["vehicles"][0] if departure["vehicles"] else None
+        seconds = (departure["predicted"].astimezone(timezone.utc) - dt_util.utcnow()).total_seconds()
         attributes.update({
+            "slot": ("next", "following", "later")[self._index],
+            "departure_stop": self._entry.data[STOP_NAME],
+            "departure_stop_id": self._entry.data[STOP_ID],
+            "line": row.line,
+            "direction": row.terminus,
+            "minutes_until": max(0, ceil(seconds / 60)),
             "scheduled_departure": departure["scheduled"].isoformat(),
             "predicted_departure": departure["predicted"].isoformat(),
             "status": status,
@@ -202,6 +197,14 @@ class SktDepartureSensor(CoordinatorEntity, SensorEntity):
             "journey_id": row.journey_id,
             "prediction_source": departure["prediction_source"],
             "traffic_adjustment_minutes": data.get("traffic_adjustment_minutes") if (data := self.coordinator.data) else None,
+            "arrival_stop": self._entry.data.get(DESTINATION_NAME) or None,
+            "arrival_stop_id": self._entry.data.get(DESTINATION_ID) or None,
+            "estimated_arrival": (
+                departure["predicted"].astimezone(timezone.utc)
+                + timedelta(minutes=(data["duration"] or 0))
+            ).isoformat()
+            if (data := self.coordinator.data) and data.get("duration") is not None
+            else None,
             "vehicle_registration": vehicle.registration_number if vehicle else None,
             "vehicle_bus_id": vehicle.bus_id if vehicle else None,
             "vehicle_stop_area": vehicle.stop_area_name if vehicle else None,

@@ -57,7 +57,7 @@
       "departures": { "name": "Next departures" },
       "departure_1": { "name": "Next departure" },
       "departure_2": { "name": "Following departure" },
-      "departure_3": { "name": "Third departure" },
+      "departure_3": { "name": "Later departure" },
       "duration": { "name": "Scheduled journey time" },
       "arrival": { "name": "Estimated destination arrival" }
     }

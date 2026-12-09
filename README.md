@@ -21,18 +21,25 @@ a selection, remove the entry and add it again.
 
 ## Sensors
 
-Each entry provides separate **Departure 1**, **Departure 2**, and
-**Departure 3** sensors. The state is a readable line containing the departure
-stop, bus or trolleybus line, direction, countdown, and status. Each departure sensor exposes bus/line, direction, scheduled and
-predicted times, delay/status, journey ID, live vehicle fields, and a
-prediction source. The countdown sensor state is the first matching service and exposes
-`departure_stop`, `line`, `direction`, and `status` attributes plus a
-`next_three` attribute containing minutes until departure, scheduled and
-predicted times, status, delay, and journey ID. The status is `Late` for a
-reported positive delay, `On time` for a reported zero or negative delay, and
-unknown when the timetable does not include a parseable delay. An optional
-arrival stop adds the scheduled direct-journey duration from the departure stop
-and an estimated arrival time at that selected stop. The integration polls every 60 seconds;
+Each entry provides separate **Next departure**, **Following departure**, and
+**Later departure** sensors. The state of each sensor is its countdown in
+minutes. Automation users can rely on these attributes:
+
+- `slot`: `next`, `following`, or `later`
+- `departure_stop` and `departure_stop_id`
+- `line` and `direction`
+- `minutes_until`
+- `scheduled_departure` and `predicted_departure`
+- `status`, `delay_minutes`, and `journey_id`
+- `arrival_stop`, `arrival_stop_id`, and `estimated_arrival`
+- `prediction_source` and vehicle position fields when available
+
+The slots rotate together after each 60-second refresh. When the next trip
+passes, Following becomes Next, Later becomes Following, and the first newly
+available trip becomes Later. The status is `Late` for a reported positive
+delay, `On time` for a reported zero or negative delay, and `Unknown` when
+no parseable delay is available. An optional arrival stop adds the scheduled
+direct-journey duration from the departure stop and an estimated arrival time.
 if there is no matching upcoming service, the sensors are unknown. Journey
 estimates are unavailable if the selected arrival stop is not on the next
 journey. Transfers and journeys in reverse order are not supported.

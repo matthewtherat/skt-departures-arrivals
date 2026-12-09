@@ -239,7 +239,10 @@ async def test_http_requests_and_sensor_attributes(monkeypatch, unused_tcp_port)
     ]
     departure = SktDepartureSensor(coordinator, entry, 0)
     with patch("custom_components.skt_departures.sensor.dt_util.utcnow", return_value=datetime(2026, 12, 9, 8, 5, tzinfo=timezone.utc)):
-        assert departure.native_value == "Klinikák | 10 → Tarján | 3 min | Late 2 min"
+        assert departure.native_value == 3
+        assert departure.extra_state_attributes["slot"] == "next"
+        assert departure.extra_state_attributes["line"] == "10"
+        assert departure.extra_state_attributes["direction"] == "Tarján"
         assert departure.extra_state_attributes["delay_minutes"] == 2
         assert departure.extra_state_attributes["prediction_source"] == "timetable"
 
