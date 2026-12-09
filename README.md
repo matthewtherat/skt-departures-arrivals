@@ -4,7 +4,7 @@ A custom Home Assistant integration for timetables from the SZKT xmap site.
 Choose a stop, departures or arrivals, and a line and direction. For a departure,
 you can also choose a downstream stop on the same journey.
 
-The repository includes a transit-and-clock icon in `icon.svg` and `icon.png`.
+The repository includes an SZKT wordmark-style icon in `icon.svg` and `icon.png`.
 
 ## Installation
 
