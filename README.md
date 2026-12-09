@@ -2,7 +2,8 @@
 
 A custom Home Assistant integration for timetables from the SZKT xmap site.
 Choose a stop, departures or arrivals, and either **All lines** or a specific
-line and direction. For a departure,
+line and direction. When the SKT source exposes multiple IDs for the same
+physical stop, exact name-and-coordinate aliases are merged automatically. For a departure,
 you can also choose an arrival stop downstream on the same journey.
 
 The repository includes an SZKT wordmark-style icon in `icon.svg` and `icon.png`.

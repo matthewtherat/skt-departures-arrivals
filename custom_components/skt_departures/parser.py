@@ -21,6 +21,8 @@ class ParseError(ValueError):
 class Stop:
     id: str
     name: str
+    latitude: float | None = None
+    longitude: float | None = None
 
 
 @dataclass(frozen=True)

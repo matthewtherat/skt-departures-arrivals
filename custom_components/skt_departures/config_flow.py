@@ -11,7 +11,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import SktClient
 from .const import (ALL_LINES, DESTINATION_ID, DESTINATION_NAME, DOMAIN, LINE, MODE, ROUTE_ESTIMATES, STOP_ID, STOP_NAME,
-                    TERMINUS, GOOGLE_API_KEY, TOMTOM_API_KEY, TRAFFIC_BUFFER_MINUTES, TRAFFIC_PROVIDER,
+                    TERMINUS, STOP_IDS, GOOGLE_API_KEY, TOMTOM_API_KEY, TRAFFIC_BUFFER_MINUTES, TRAFFIC_PROVIDER,
                     TRAFFIC_PROVIDER_GOOGLE, TRAFFIC_PROVIDER_NONE, TRAFFIC_PROVIDER_TOMTOM)
 from .parser import ParseError
 
@@ -87,7 +87,23 @@ class SktConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if stop is None:
                 errors["base"] = "invalid_selection"
             else:
-                self._data = {STOP_ID: stop.id, STOP_NAME: stop.name, MODE: user_input[MODE]}
+                aliases = [
+                    candidate.id
+                    for candidate in stops
+                    if stop.latitude is not None
+                    and stop.longitude is not None
+                    and candidate.latitude is not None
+                    and candidate.longitude is not None
+                    and candidate.name.strip().casefold() == stop.name.strip().casefold()
+                    and round(candidate.latitude, 5) == round(stop.latitude, 5)
+                    and round(candidate.longitude, 5) == round(stop.longitude, 5)
+                ]
+                self._data = {
+                    STOP_ID: stop.id,
+                    STOP_IDS: aliases or [stop.id],
+                    STOP_NAME: stop.name,
+                    MODE: user_input[MODE],
+                }
                 return await self.async_step_line()
         return self.async_show_form(
             step_id="user",
@@ -105,7 +121,13 @@ class SktConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_line(self, user_input=None):
         try:
-            rows = await self._client.board(self._data[STOP_ID], self._data[MODE])
+            rows = []
+            for stop_id in self._data.get(STOP_IDS, [self._data[STOP_ID]]):
+                rows.extend(await self._client.board(stop_id, self._data[MODE]))
+            unique_rows = {}
+            for row in rows:
+                unique_rows[(row.time, row.line, row.delay, row.terminus, row.journey_id)] = row
+            rows = list(unique_rows.values())
         except (ClientError, TimeoutError, ParseError):
             return self.async_abort(reason="cannot_connect")
         choices = {(row.line, row.terminus): row.journey_id for row in reversed(rows)}
@@ -172,7 +194,7 @@ class SktConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def _finish(self):
         identity = json.dumps([
-            self._data[STOP_ID], self._data[MODE], self._data[LINE],
+            sorted(self._data.get(STOP_IDS, [self._data[STOP_ID]])), self._data[MODE], self._data[LINE],
             self._data[TERMINUS], self._data.get(DESTINATION_ID, ""),
         ], ensure_ascii=False)
         await self.async_set_unique_id(identity)

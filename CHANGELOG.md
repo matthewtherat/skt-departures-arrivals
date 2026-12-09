@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4 — 2026-12-09
+
+- Merged exact duplicate stop IDs that share the same name and coordinates.
+- Merged timetable boards across alias IDs and removed duplicate departures.
+- Kept nearby or platform-specific stops separate, including Fecske variants.
+
 ## 1.0.3 — 2026-12-09
 
 - Added an **All lines** stop option for mixed bus and trolleybus departures.

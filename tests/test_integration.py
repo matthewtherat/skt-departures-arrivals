@@ -46,6 +46,13 @@ JOURNEY = """
 """
 
 
+def test_stop_alias_coordinates():
+    stops = parse_stops('<script>var LocationList = [{"LocationId":"4501","value":"Bécsi krt.","Latitude":46.243485,"Longitude":20.1438},{"LocationId":"257","value":"Bécsi krt.","Latitude":46.243485,"Longitude":20.1438}];</script>')
+    stop = stops[0]
+    aliases = [candidate.id for candidate in stops if candidate.name == stop.name and round(candidate.latitude or 0, 5) == round(stop.latitude or 0, 5) and round(candidate.longitude or 0, 5) == round(stop.longitude or 0, 5)]
+    assert aliases == ["4501", "257"]
+
+
 def test_stop_list_and_missing_data():
     stops = parse_stops('<script>var LocationList = []; LocationList = [{"LocationId":"1247","value":"Klinikák"},{"LocationId":"42","value":"Klinikák"}];</script>')
     assert stops == [Stop("1247", "Klinikák"), Stop("42", "Klinikák")]

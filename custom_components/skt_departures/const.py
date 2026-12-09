@@ -3,6 +3,7 @@
 DOMAIN = "skt_departures"
 BASE_URL = "http://xmap.szkt.hu"
 STOP_ID = "stop_id"
+STOP_IDS = "stop_ids"
 STOP_NAME = "stop_name"
 MODE = "mode"
 LINE = "line"
