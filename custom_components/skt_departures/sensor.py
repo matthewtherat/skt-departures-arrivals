@@ -17,7 +17,7 @@ from .const import DESTINATION_ID, DESTINATION_NAME, DOMAIN, LINE, MODE, STOP_ID
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    kinds = ["next", "minutes"]
+    kinds = ["next", "minutes", "status"]
     if entry.data.get(DESTINATION_ID):
         kinds += ["duration", "arrival"]
     async_add_entities(SktSensor(coordinator, entry, kind) for kind in kinds)
@@ -39,7 +39,7 @@ class SktSensor(CoordinatorEntity, SensorEntity):
         )
         if kind in ("next", "arrival"):
             self._attr_device_class = SensorDeviceClass.TIMESTAMP
-        else:
+        elif kind in ("minutes", "duration"):
             self._attr_native_unit_of_measurement = UnitOfTime.MINUTES
             self._attr_icon = "mdi:timer-outline"
 
@@ -53,12 +53,27 @@ class SktSensor(CoordinatorEntity, SensorEntity):
         if self._kind == "minutes":
             seconds = (data["predicted"].astimezone(timezone.utc) - dt_util.utcnow()).total_seconds()
             return max(0, ceil(seconds / 60))
+        if self._kind == "status":
+            delay = data["delay_minutes"]
+            if delay is None:
+                return None
+            return "Late" if delay > 0 else "On time"
         duration = data["duration"]
         if duration is None:
             return None
         if self._kind == "duration":
             return duration
         return data["predicted"].astimezone(timezone.utc) + timedelta(minutes=duration)
+
+    @property
+    def icon(self):
+        if self._kind == "status":
+            if self.native_value == "Late":
+                return "mdi:clock-alert-outline"
+            if self.native_value == "On time":
+                return "mdi:clock-check-outline"
+            return "mdi:clock-outline"
+        return self._attr_icon
 
     @property
     def extra_state_attributes(self):

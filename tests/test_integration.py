@@ -164,5 +164,14 @@ async def test_http_requests_and_sensor_attributes(monkeypatch, unused_tcp_port)
     sensor = SktSensor(coordinator, entry, "arrival")
     assert sensor.native_value == datetime(2026, 12, 9, 8, 21, tzinfo=timezone.utc)
     assert sensor.extra_state_attributes["has_reported_delay"] is True
+    status = SktSensor(coordinator, entry, "status")
+    assert status.native_value == "Late"
+    assert status.icon == "mdi:clock-alert-outline"
+    coordinator.data["delay_minutes"] = 0
+    assert status.native_value == "On time"
+    assert status.icon == "mdi:clock-check-outline"
+    coordinator.data["delay_minutes"] = None
+    assert status.native_value is None
+    assert status.icon == "mdi:clock-outline"
     coordinator.data["duration"] = None
     assert sensor.native_value is None

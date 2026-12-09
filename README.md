@@ -4,6 +4,8 @@ A custom Home Assistant integration for timetables from the SZKT xmap site.
 Choose a stop, departures or arrivals, and a line and direction. For a departure,
 you can also choose a downstream stop on the same journey.
 
+The repository includes a transit-and-clock icon in `icon.svg` and `icon.png`.
+
 ## Installation
 
 Install this repository as a custom **Integration** repository in HACS, or copy
@@ -19,8 +21,11 @@ a selection, remove the entry and add it again.
 
 ## Sensors
 
-Each entry provides the next departure or arrival timestamp and minutes until
-that event. An optional destination adds scheduled direct-journey duration and
+Each entry provides the next departure or arrival timestamp, minutes until
+that event, and an **On time status** sensor. The status is `Late` for a
+reported positive delay, `On time` for a reported zero or negative delay, and
+unknown when the timetable does not include a parseable delay. An optional
+destination adds scheduled direct-journey duration and
 an estimated destination arrival time. The integration polls every 60 seconds;
 if there is no matching upcoming service, the sensors are unknown. Journey
 estimates are unavailable if the selected destination is not on the next

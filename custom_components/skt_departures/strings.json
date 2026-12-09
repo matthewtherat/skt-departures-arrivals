@@ -38,6 +38,7 @@
     "sensor": {
       "next": { "name": "Next departure or arrival" },
       "minutes": { "name": "Minutes until departure or arrival" },
+      "status": { "name": "On time status" },
       "duration": { "name": "Scheduled journey time" },
       "arrival": { "name": "Estimated destination arrival" }
     }
