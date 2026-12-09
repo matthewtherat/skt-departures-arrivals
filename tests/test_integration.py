@@ -16,7 +16,7 @@ from custom_components.skt_departures.parser import (
     BoardRow, JourneyStop, LiveVehicle, ParseError, Stop, journey_duration, parse_board,
     parse_journey, parse_live_vehicles, parse_stops, timed_rows,
 )
-from custom_components.skt_departures.sensor import SktSensor
+from custom_components.skt_departures.sensor import SktDepartureSensor, SktSensor
 
 BOARD = """
 <script>function GetTransDetail(id) {}</script>
@@ -231,6 +231,18 @@ async def test_http_requests_and_sensor_attributes(monkeypatch, unused_tcp_port)
         "scheduled_duration": 13, "road_duration": None,
         "traffic_adjustment_minutes": 0, "journey_prediction_source": "timetable",
     }
+    coordinator.data["live_departures"] = [
+        {"row": BoardRow("09:06", "10", "2 perc", "Tarján", "6453851"),
+         "scheduled": datetime(2026, 12, 9, 8, 6, tzinfo=timezone.utc),
+         "predicted": datetime(2026, 12, 9, 8, 8, tzinfo=timezone.utc),
+         "delay_minutes": 2, "prediction_source": "timetable", "vehicles": []},
+    ]
+    departure = SktDepartureSensor(coordinator, entry, 0)
+    with patch("custom_components.skt_departures.sensor.dt_util.utcnow", return_value=datetime(2026, 12, 9, 8, 5, tzinfo=timezone.utc)):
+        assert departure.native_value == "Klinikák | 10 → Tarján | 3 min | Late 2 min"
+        assert departure.extra_state_attributes["delay_minutes"] == 2
+        assert departure.extra_state_attributes["prediction_source"] == "timetable"
+
     coordinator.data["next_three"] = [
         {"scheduled": datetime(2026, 12, 9, 8, 6, tzinfo=timezone.utc),
          "predicted": datetime(2026, 12, 9, 8, 8, tzinfo=timezone.utc),

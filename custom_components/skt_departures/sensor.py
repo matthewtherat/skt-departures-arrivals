@@ -8,6 +8,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
@@ -17,7 +18,13 @@ from .const import DESTINATION_ID, DESTINATION_NAME, DOMAIN, LINE, MODE, STOP_ID
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    kinds = ["next", "minutes", "status", "departures"]
+    registry = er.async_get(hass)
+    for kind in ("next", "minutes", "status", "departures"):
+        entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_{kind}")
+        if entity_id:
+            registry.async_remove(entity_id)
+
+    kinds = []
     if entry.data.get(DESTINATION_ID):
         kinds += ["duration", "arrival"]
     entities = [SktSensor(coordinator, entry, kind) for kind in kinds]
@@ -139,7 +146,6 @@ class SktDepartureSensor(CoordinatorEntity, SensorEntity):
         self._index = index
         self._attr_unique_id = f"{entry.entry_id}_departure_{index + 1}"
         self._attr_translation_key = f"departure_{index + 1}"
-        self._attr_native_unit_of_measurement = UnitOfTime.MINUTES
         self._attr_icon = "mdi:bus-clock"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
@@ -162,7 +168,16 @@ class SktDepartureSensor(CoordinatorEntity, SensorEntity):
         if departure is None:
             return None
         seconds = (departure["predicted"].astimezone(timezone.utc) - dt_util.utcnow()).total_seconds()
-        return max(0, ceil(seconds / 60))
+        minutes = max(0, ceil(seconds / 60))
+        row = departure["row"]
+        delay = departure["delay_minutes"]
+        if delay is not None and delay > 0:
+            status = f"Late {delay} min"
+        elif delay is not None:
+            status = "On time"
+        else:
+            status = "Unknown"
+        return f"{self._entry.data[STOP_NAME]} | {row.line} → {row.terminus} | {minutes} min | {status}"
 
     @property
     def extra_state_attributes(self):

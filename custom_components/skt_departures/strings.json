@@ -55,9 +55,9 @@
       "minutes": { "name": "Minutes until departure or arrival" },
       "status": { "name": "On time status" },
       "departures": { "name": "Next departures" },
-      "departure_1": { "name": "Next departure" },
-      "departure_2": { "name": "Following departure" },
-      "departure_3": { "name": "Third departure" },
+      "departure_1": { "name": "Departure 1" },
+      "departure_2": { "name": "Departure 2" },
+      "departure_3": { "name": "Departure 3" },
       "duration": { "name": "Scheduled journey time" },
       "arrival": { "name": "Estimated destination arrival" }
     }

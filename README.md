@@ -21,9 +21,9 @@ a selection, remove the entry and add it again.
 
 ## Sensors
 
-Each entry provides separate **Next departure**, **Following departure**, and
-**Third departure** countdown sensors, plus the existing timestamp and status
-sensors. Each departure sensor exposes bus/line, direction, scheduled and
+Each entry provides separate **Departure 1**, **Departure 2**, and
+**Departure 3** sensors. The state is a readable line containing the departure
+stop, bus or trolleybus line, direction, countdown, and status. Each departure sensor exposes bus/line, direction, scheduled and
 predicted times, delay/status, journey ID, live vehicle fields, and a
 prediction source. The countdown sensor state is the first matching service and exposes
 `departure_stop`, `line`, `direction`, and `status` attributes plus a
