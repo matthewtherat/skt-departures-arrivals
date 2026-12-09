@@ -126,5 +126,5 @@ class SktConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         ], ensure_ascii=False)
         await self.async_set_unique_id(identity)
         self._abort_if_unique_id_configured()
-        title = f"{self._data[STOP_NAME]} {self._data[LINE]} → {self._data[TERMINUS]}"
+        title = f"SZKT Megállóóra: {self._data[STOP_NAME]} {self._data[LINE]} → {self._data[TERMINUS]}"
         return self.async_create_entry(title=title, data=self._data)

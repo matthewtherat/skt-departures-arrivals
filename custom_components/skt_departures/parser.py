@@ -38,10 +38,24 @@ class BoardRow:
 
 
 @dataclass(frozen=True)
+class LiveVehicle:
+    latitude: float | None = None
+    longitude: float | None = None
+    registration_number: str | None = None
+    bus_id: str | None = None
+    delay_minutes: int | None = None
+    stop_area_row_id: str | None = None
+    stop_area_name: str | None = None
+    stop_point_row_id: str | None = None
+
+
+@dataclass(frozen=True)
 class JourneyStop:
     id: str
     name: str
     time: str
+    latitude: float | None = None
+    longitude: float | None = None
 
 
 def parse_stops(html: str) -> list[Stop]:
@@ -136,17 +150,69 @@ def parse_board(html: str) -> list[BoardRow]:
     return rows
 
 
+def parse_live_vehicles(content: str) -> list[LiveVehicle]:
+    try:
+        payload = json.loads(content)
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(payload, list):
+        return []
+
+    vehicles = []
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        def number(key: str) -> float | None:
+            value = item.get(key)
+            return float(value) if isinstance(value, (int, float)) else None
+        def integer(key: str) -> int | None:
+            value = item.get(key)
+            if isinstance(value, int):
+                return value
+            if isinstance(value, str) and value.lstrip("+-").isdigit():
+                return int(value)
+            return None
+        vehicles.append(LiveVehicle(
+            latitude=number("Latitude") if "Latitude" in item else number("latitude"),
+            longitude=number("Longitude") if "Longitude" in item else number("longitude"),
+            registration_number=item.get("VehicleRegistrationNumber") or item.get("registration_number") or item.get("DisplayCode"),
+            bus_id=item.get("BusId") or item.get("bus_id") or item.get("UniqueId"),
+            delay_minutes=integer("Delay") if "Delay" in item else integer("delay"),
+            stop_area_row_id=item.get("StopAreaRowId") or item.get("stop_area_row_id"),
+            stop_area_name=item.get("StopAreaName") or item.get("stop_area_name"),
+            stop_point_row_id=item.get("StopPointRowId") or item.get("stop_point_row_id"),
+        ))
+    return vehicles
+
+
 def parse_journey(html: str) -> list[JourneyStop]:
     parser = _TableParser(board=False)
     parser.feed(html)
     if not parser.found:
         raise ParseError("Journey stop table not found")
+    coordinates = {}
+    match = re.search(r"\bTransDetailStops\s*=\s*(\[.*?\])\s*;", html, re.DOTALL)
+    if match:
+        try:
+            for item in json.loads(match.group(1)):
+                location_id = str(item.get("LocationId", ""))
+                latitude = item.get("Latitude")
+                longitude = item.get("Longitude")
+                if location_id:
+                    coordinates[location_id] = (
+                        float(latitude) if isinstance(latitude, (int, float)) else None,
+                        float(longitude) if isinstance(longitude, (int, float)) else None,
+                    )
+        except (json.JSONDecodeError, TypeError, ValueError):
+            pass
+
     stops = []
     for row in parser.rows:
         if not all(row.get(key) for key in ("id", "time", "station")):
             raise ParseError("Incomplete journey stop")
         _check_time(row["time"])
-        stops.append(JourneyStop(row["id"], row["station"], row["time"]))
+        latitude, longitude = coordinates.get(row["id"], (None, None))
+        stops.append(JourneyStop(row["id"], row["station"], row["time"], latitude, longitude))
     if not stops:
         raise ParseError("Journey has no stops")
     return stops

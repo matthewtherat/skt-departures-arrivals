@@ -1,4 +1,4 @@
-"""Szeged departures and arrivals integration."""
+"""SZKT Megállóóra departure and arrival integration."""
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform

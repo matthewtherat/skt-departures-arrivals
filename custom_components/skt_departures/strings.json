@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Select a stop",
+        "title": "Select an SZKT Megállóóra stop",
         "description": "Choose a stop and whether to show departures or arrivals.",
         "data": {
           "stop_id": "Stop",
@@ -17,10 +17,10 @@
         }
       },
       "destination": {
-        "title": "Select a destination",
+        "title": "Select an arrival stop",
         "description": "Optionally select a downstream stop for a direct journey estimate.",
         "data": {
-          "destination_id": "Destination"
+          "destination_id": "Arrival stop"
         }
       }
     },
@@ -39,6 +39,10 @@
       "next": { "name": "Next departure or arrival" },
       "minutes": { "name": "Minutes until departure or arrival" },
       "status": { "name": "On time status" },
+      "departures": { "name": "Next departures" },
+      "departure_1": { "name": "Next departure" },
+      "departure_2": { "name": "Following departure" },
+      "departure_3": { "name": "Third departure" },
       "duration": { "name": "Scheduled journey time" },
       "arrival": { "name": "Estimated destination arrival" }
     }

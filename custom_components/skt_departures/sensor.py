@@ -17,10 +17,12 @@ from .const import DESTINATION_ID, DESTINATION_NAME, DOMAIN, LINE, MODE, STOP_ID
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    kinds = ["next", "minutes", "status"]
+    kinds = ["next", "minutes", "status", "departures"]
     if entry.data.get(DESTINATION_ID):
         kinds += ["duration", "arrival"]
-    async_add_entities(SktSensor(coordinator, entry, kind) for kind in kinds)
+    entities = [SktSensor(coordinator, entry, kind) for kind in kinds]
+    entities += [SktDepartureSensor(coordinator, entry, index) for index in range(3)]
+    async_add_entities(entities)
 
 
 class SktSensor(CoordinatorEntity, SensorEntity):
@@ -39,7 +41,7 @@ class SktSensor(CoordinatorEntity, SensorEntity):
         )
         if kind in ("next", "arrival"):
             self._attr_device_class = SensorDeviceClass.TIMESTAMP
-        elif kind in ("minutes", "duration"):
+        elif kind in ("minutes", "duration", "departures"):
             self._attr_native_unit_of_measurement = UnitOfTime.MINUTES
             self._attr_icon = "mdi:timer-outline"
 
@@ -50,6 +52,9 @@ class SktSensor(CoordinatorEntity, SensorEntity):
             return None
         if self._kind == "next":
             return data["predicted"]
+        if self._kind == "departures":
+            seconds = (data["predicted"].astimezone(timezone.utc) - dt_util.utcnow()).total_seconds()
+            return max(0, ceil(seconds / 60))
         if self._kind == "minutes":
             seconds = (data["predicted"].astimezone(timezone.utc) - dt_util.utcnow()).total_seconds()
             return max(0, ceil(seconds / 60))
@@ -88,6 +93,8 @@ class SktSensor(CoordinatorEntity, SensorEntity):
         if self._entry.data.get(DESTINATION_ID):
             attributes["destination_id"] = self._entry.data[DESTINATION_ID]
             attributes["destination_name"] = self._entry.data[DESTINATION_NAME]
+            attributes["arrival_stop_id"] = self._entry.data[DESTINATION_ID]
+            attributes["arrival_stop_name"] = self._entry.data[DESTINATION_NAME]
         if data:
             attributes.update({
                 "scheduled_time": data["scheduled"].isoformat(),
@@ -96,4 +103,89 @@ class SktSensor(CoordinatorEntity, SensorEntity):
                 "has_reported_delay": data["delay_minutes"] is not None,
                 "journey_id": data["journey_id"],
             })
+            if self._kind == "departures":
+                attributes.update({
+                    "departure_stop": self._entry.data[STOP_NAME],
+                    "direction": self._entry.data[TERMINUS],
+                    "status": "Late" if data["delay_minutes"] is not None and data["delay_minutes"] > 0
+                    else "On time" if data["delay_minutes"] is not None else None,
+                })
+                attributes["next_three"] = [
+                    {
+                        "minutes_until": max(0, ceil((departure["predicted"].astimezone(timezone.utc) - dt_util.utcnow()).total_seconds() / 60)),
+                        "scheduled_time": departure["scheduled"].isoformat(),
+                        "predicted_time": departure["predicted"].isoformat(),
+                        "status": "Late" if departure["delay_minutes"] is not None and departure["delay_minutes"] > 0
+                        else "On time" if departure["delay_minutes"] is not None else "Unknown",
+                        "delay_minutes": departure["delay_minutes"],
+                        "journey_id": departure["journey_id"],
+                    }
+                    for departure in data["next_three"]
+                ]
+        return attributes
+
+
+class SktDepartureSensor(CoordinatorEntity, SensorEntity):
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator, entry: ConfigEntry, index: int) -> None:
+        super().__init__(coordinator)
+        self._entry = entry
+        self._index = index
+        self._attr_unique_id = f"{entry.entry_id}_departure_{index + 1}"
+        self._attr_translation_key = f"departure_{index + 1}"
+        self._attr_native_unit_of_measurement = UnitOfTime.MINUTES
+        self._attr_icon = "mdi:bus-clock"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)},
+            name=entry.title,
+            manufacturer="SZKT",
+        )
+
+    def _departure(self):
+        data = self.coordinator.data
+        if not data:
+            return None
+        live_departures = data.get("live_departures", [])
+        if self._index >= len(live_departures):
+            return None
+        return live_departures[self._index]
+
+    @property
+    def native_value(self):
+        departure = self._departure()
+        if departure is None:
+            return None
+        seconds = (departure["predicted"].astimezone(timezone.utc) - dt_util.utcnow()).total_seconds()
+        return max(0, ceil(seconds / 60))
+
+    @property
+    def extra_state_attributes(self):
+        departure = self._departure()
+        attributes = {
+            "departure_stop": self._entry.data[STOP_NAME],
+            "line": self._entry.data[LINE],
+            "direction": self._entry.data[TERMINUS],
+        }
+        if departure is None:
+            return attributes
+
+        row = departure["row"]
+        delay = departure["delay_minutes"]
+        status = "Late" if delay is not None and delay > 0 else "On time" if delay is not None else "Unknown"
+        vehicle = departure["vehicles"][0] if departure["vehicles"] else None
+        attributes.update({
+            "scheduled_departure": departure["scheduled"].isoformat(),
+            "predicted_departure": departure["predicted"].isoformat(),
+            "status": status,
+            "delay_minutes": delay,
+            "journey_id": row.journey_id,
+            "prediction_source": departure["prediction_source"],
+            "traffic_adjustment_minutes": None,
+            "vehicle_registration": vehicle.registration_number if vehicle else None,
+            "vehicle_bus_id": vehicle.bus_id if vehicle else None,
+            "vehicle_stop_area": vehicle.stop_area_name if vehicle else None,
+            "vehicle_latitude": vehicle.latitude if vehicle else None,
+            "vehicle_longitude": vehicle.longitude if vehicle else None,
+        })
         return attributes

@@ -1,4 +1,4 @@
-"""Constants for the Szeged departures and arrivals integration."""
+"""Constants for the SZKT Megállóóra integration."""
 
 DOMAIN = "skt_departures"
 BASE_URL = "http://xmap.szkt.hu"

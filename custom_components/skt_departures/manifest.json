@@ -1,6 +1,6 @@
 {
   "domain": "skt_departures",
-  "name": "Szeged departures and arrivals",
+  "name": "SZKT Megállóóra",
   "codeowners": [],
   "config_flow": true,
   "documentation": "https://github.com/matthewtherat/skt-departures-arrivals",
