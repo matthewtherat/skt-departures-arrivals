@@ -1,0 +1,168 @@
+"""Focused tests for the SZKT timetable integration."""
+
+from datetime import datetime, timezone
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from aiohttp import ClientConnectionError, ClientSession, web
+import pytest
+
+from custom_components.skt_departures.api import SktClient
+from custom_components.skt_departures.config_flow import SktConfigFlow
+from custom_components.skt_departures.const import DESTINATION_ID, LINE, MODE, STOP_ID, STOP_NAME, TERMINUS
+from custom_components.skt_departures.coordinator import SktCoordinator
+from custom_components.skt_departures.parser import (
+    BoardRow, JourneyStop, ParseError, Stop, journey_duration, parse_board,
+    parse_journey, parse_stops, timed_rows,
+)
+from custom_components.skt_departures.sensor import SktSensor
+
+BOARD = """
+<script>function GetTransDetail(id) {}</script>
+<table id="stationLines"><thead><tr><th>Indul</th></tr></thead><tbody>
+<tr class="odd low" onclick="GetTransDetail('6453851')">
+<td class="time">09:06</td><td class="line">10</td><td class="delay">2 perc</td>
+<td class="station">Tarj&#225;n, V&#237;ztorony t&#233;r</td></tr>
+<tr onclick="GetTransDetail('6453691')"><td class="time">09:09</td>
+<td class="line">8</td><td class="delay"></td><td class="station">Makkosh&#225;z</td></tr>
+</tbody></table>
+"""
+
+JOURNEY = """
+<div class="stationLinesDetails-infobox"><table><tr><td>ignored</td></tr></table></div>
+<div class="stationLinesDetails-stations"><table>
+<tr onclick="OnTransDetailClicked('1247')"><td class="time">09:06</td>
+<td class="transDetailDelay delay"></td><td class="station">Klinik&#225;k</td></tr>
+<tr onclick="OnTransDetailClicked('2901')"><td class="time">09:08</td>
+<td class="transDetailDelay delay"></td><td class="station">Dugonics t&#233;r</td></tr>
+<tr onclick="OnTransDetailClicked('2228')"><td class="time">09:19</td>
+<td class="transDetailDelay delay"></td><td class="station">Tarj&#225;n</td></tr>
+</table></div>
+"""
+
+
+def test_stop_list_and_missing_data():
+    stops = parse_stops('<script>var LocationList = []; LocationList = [{"LocationId":"1247","value":"Klinikák"},{"LocationId":"42","value":"Klinikák"}];</script>')
+    assert stops == [Stop("1247", "Klinikák"), Stop("42", "Klinikák")]
+    with pytest.raises(ParseError):
+        parse_stops("<html>error</html>")
+
+
+def test_timetable_and_journey_parsing():
+    board = parse_board(BOARD)
+    assert board[0] == BoardRow("09:06", "10", "2 perc", "Tarján, Víztorony tér", "6453851")
+    assert board[0].delay_minutes == 2
+    assert board[1].delay_minutes is None
+    stops = parse_journey(JOURNEY)
+    assert journey_duration(stops, "1247", "2228") == 13
+    assert journey_duration(stops, "2228", "1247") is None
+    assert journey_duration(stops, "1247", "missing") is None
+    assert parse_board('<table id="stationLines"><tbody></tbody></table>') == []
+    with pytest.raises(ParseError):
+        parse_board("<html>error</html>")
+    with pytest.raises(ParseError):
+        parse_journey('<div class="stationLinesDetails-stations"><table></table></div>')
+
+
+def test_midnight_and_delay():
+    rows = [BoardRow("23:58", "10", "3 perc", "End", "1"), BoardRow("00:05", "10", "", "End", "2")]
+    parsed = timed_rows(rows, datetime(2026, 12, 8, 22, 57, tzinfo=timezone.utc))
+    assert parsed[0][2].isoformat() == "2026-12-09T00:01:00+01:00"
+    assert parsed[1][1].isoformat() == "2026-12-09T00:05:00+01:00"
+    assert timed_rows(rows[1:], datetime(2026, 12, 8, 22, 59, tzinfo=timezone.utc))[0][1].day == 9
+    assert journey_duration([JourneyStop("a", "A", "23:58"), JourneyStop("b", "B", "00:05")], "a", "b") == 7
+
+
+@pytest.mark.asyncio
+async def test_setup_choices_and_destination(monkeypatch):
+    client = MagicMock()
+    client.stops = AsyncMock(return_value=[Stop("1247", "Klinikák")])
+    client.board = AsyncMock(return_value=parse_board(BOARD))
+    client.journey = AsyncMock(return_value=parse_journey(JOURNEY))
+    monkeypatch.setattr(SktConfigFlow, "_client", property(lambda _: client))
+    flow = SktConfigFlow()
+    flow.async_set_unique_id = AsyncMock()
+    flow._abort_if_unique_id_configured = MagicMock()
+    form = await flow.async_step_user()
+    assert form["step_id"] == "user"
+    form = await flow.async_step_user({STOP_ID: "1247", MODE: "departure"})
+    assert form["step_id"] == "line"
+    form = await flow.async_step_line({LINE: json.dumps(["10", "Tarján, Víztorony tér"], ensure_ascii=False)})
+    assert form["step_id"] == "destination"
+    result = await flow.async_step_destination({DESTINATION_ID: "2228"})
+    assert result["type"] == "create_entry"
+    assert result["data"][DESTINATION_ID] == "2228"
+    assert result["data"][LINE] == "10"
+
+
+@pytest.mark.asyncio
+async def test_coordinator_selects_next_and_handles_failed_journey():
+    client = MagicMock()
+    client.board = AsyncMock(return_value=parse_board(BOARD))
+    client.journey = AsyncMock(return_value=parse_journey(JOURNEY))
+    config = {STOP_ID: "1247", STOP_NAME: "Klinikák", MODE: "departure", LINE: "10",
+              TERMINUS: "Tarján, Víztorony tér", DESTINATION_ID: "2228"}
+    coordinator = SktCoordinator(MagicMock(), client, config)
+    with patch("custom_components.skt_departures.coordinator.datetime") as clock:
+        clock.now.return_value = datetime(2026, 12, 9, 8, 5, tzinfo=timezone.utc)
+        data = await coordinator._async_update_data()
+        assert data["duration"] == 13
+        assert data["predicted"].hour == 9 and data["predicted"].minute == 8
+        client.journey.side_effect = ClientConnectionError("offline")
+        data = await coordinator._async_update_data()
+        assert data["duration"] is None
+        assert data["journey_id"] == "6453851"
+
+
+@pytest.mark.asyncio
+async def test_http_requests_and_sensor_attributes(monkeypatch, unused_tcp_port):
+    seen = {}
+
+    async def home(request):
+        return web.Response(text='LocationList = [{"LocationId":"1247","value":"Klinikák"}];')
+
+    async def board(request):
+        seen.update(await request.post())
+        return web.Response(text=BOARD)
+
+    async def journey(request):
+        seen["journey"] = request.query["vehicleJournayRowId"]
+        return web.Response(text=JOURNEY)
+
+    app = web.Application()
+    app.router.add_get("/", home)
+    app.router.add_post("/Intercity/LineIndex", board)
+    app.router.add_get("/Intercity/TransDetailIndex", journey)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", unused_tcp_port)
+    await site.start()
+    monkeypatch.setattr("custom_components.skt_departures.api.BASE_URL", f"http://127.0.0.1:{unused_tcp_port}")
+    try:
+        async with ClientSession() as session:
+            client = SktClient(session)
+            assert (await client.stops())[0].id == "1247"
+            assert (await client.board("1247", "arrival"))[0].line == "10"
+            assert seen["Target"] == "1247" and seen["IsArrival"] == "1"
+            assert seen["StopPointSearchDate"].endswith(".000Z")
+            assert (await client.journey("6453851"))[-1].id == "2228"
+            assert seen["journey"] == "6453851"
+    finally:
+        await runner.cleanup()
+
+    entry = SimpleNamespace(entry_id="entry", title="Klinikák 10", data={
+        STOP_ID: "1247", STOP_NAME: "Klinikák", MODE: "departure", LINE: "10",
+        TERMINUS: "Tarján", DESTINATION_ID: "2228", "destination_name": "Tarján",
+    })
+    coordinator = MagicMock()
+    coordinator.data = {
+        "predicted": datetime(2026, 12, 9, 8, 8, tzinfo=timezone.utc),
+        "scheduled": datetime(2026, 12, 9, 8, 6, tzinfo=timezone.utc),
+        "delay": "2 perc", "delay_minutes": 2, "journey_id": "6453851", "duration": 13,
+    }
+    sensor = SktSensor(coordinator, entry, "arrival")
+    assert sensor.native_value == datetime(2026, 12, 9, 8, 21, tzinfo=timezone.utc)
+    assert sensor.extra_state_attributes["has_reported_delay"] is True
+    coordinator.data["duration"] = None
+    assert sensor.native_value is None

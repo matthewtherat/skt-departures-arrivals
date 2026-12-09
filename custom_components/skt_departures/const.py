@@ -1,0 +1,11 @@
+"""Constants for the Szeged departures and arrivals integration."""
+
+DOMAIN = "skt_departures"
+BASE_URL = "http://xmap.szkt.hu"
+STOP_ID = "stop_id"
+STOP_NAME = "stop_name"
+MODE = "mode"
+LINE = "line"
+TERMINUS = "terminus"
+DESTINATION_ID = "destination_id"
+DESTINATION_NAME = "destination_name"

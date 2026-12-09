@@ -1,0 +1,10 @@
+{
+  "domain": "skt_departures",
+  "name": "Szeged departures and arrivals",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/matthewtherat/skt-departures-arrivals",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "version": "0.1.0"
+}

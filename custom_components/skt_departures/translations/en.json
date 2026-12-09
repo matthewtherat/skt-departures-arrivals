@@ -1,0 +1,45 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Select a stop",
+        "description": "Choose a stop and whether to show departures or arrivals.",
+        "data": {
+          "stop_id": "Stop",
+          "mode": "Timetable"
+        }
+      },
+      "line": {
+        "title": "Select a line",
+        "description": "Select a line and its direction from the stop's current timetable.",
+        "data": {
+          "line": "Line and direction"
+        }
+      },
+      "destination": {
+        "title": "Select a destination",
+        "description": "Optionally select a downstream stop for a direct journey estimate.",
+        "data": {
+          "destination_id": "Destination"
+        }
+      }
+    },
+    "error": {
+      "invalid_selection": "That selection is no longer available. Choose another."
+    },
+    "abort": {
+      "already_configured": "This timetable is already configured.",
+      "cannot_connect": "Could not load the SKT timetable. Check that Home Assistant can reach xmap.szkt.hu.",
+      "no_services": "There are no services for this stop and timetable at the moment. Try again later.",
+      "stop_not_in_journey": "The selected stop was not found in the journey details."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "next": { "name": "Next departure or arrival" },
+      "minutes": { "name": "Minutes until departure or arrival" },
+      "duration": { "name": "Scheduled journey time" },
+      "arrival": { "name": "Estimated destination arrival" }
+    }
+  }
+}

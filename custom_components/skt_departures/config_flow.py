@@ -1,0 +1,130 @@
+"""Set up a timetable sensor through the Home Assistant UI."""
+
+import json
+
+from aiohttp import ClientError
+import voluptuous as vol
+
+from homeassistant import config_entries
+from homeassistant.helpers import selector
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+from .api import SktClient
+from .const import DESTINATION_ID, DESTINATION_NAME, DOMAIN, LINE, MODE, STOP_ID, STOP_NAME, TERMINUS
+from .parser import ParseError
+
+
+def _select(options: list[dict[str, str]]) -> selector.SelectSelector:
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN, sort=True)
+    )
+
+
+class SktConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+    VERSION = 1
+
+    def __init__(self) -> None:
+        self._data: dict[str, str] = {}
+        self._journey_id = ""
+
+    @property
+    def _client(self) -> SktClient:
+        return SktClient(async_get_clientsession(self.hass))
+
+    async def async_step_user(self, user_input=None):
+        errors = {}
+        try:
+            stops = await self._client.stops()
+        except (ClientError, TimeoutError, ParseError):
+            return self.async_abort(reason="cannot_connect")
+        stop_by_id = {stop.id: stop for stop in stops}
+        if user_input is not None:
+            stop = stop_by_id.get(user_input[STOP_ID])
+            if stop is None:
+                errors["base"] = "invalid_selection"
+            else:
+                self._data = {STOP_ID: stop.id, STOP_NAME: stop.name, MODE: user_input[MODE]}
+                return await self.async_step_line()
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema({
+                vol.Required(STOP_ID): _select([
+                    {"value": stop.id, "label": f"{stop.name} ({stop.id})"} for stop in stops
+                ]),
+                vol.Required(MODE, default="departure"): _select([
+                    {"value": "departure", "label": "Departures"},
+                    {"value": "arrival", "label": "Arrivals"},
+                ]),
+            }),
+            errors=errors,
+        )
+
+    async def async_step_line(self, user_input=None):
+        try:
+            rows = await self._client.board(self._data[STOP_ID], self._data[MODE])
+        except (ClientError, TimeoutError, ParseError):
+            return self.async_abort(reason="cannot_connect")
+        choices = {(row.line, row.terminus): row.journey_id for row in reversed(rows)}
+        if not choices:
+            return self.async_abort(reason="no_services")
+        errors = {}
+        if user_input is not None:
+            try:
+                line, terminus = json.loads(user_input[LINE])
+                self._journey_id = choices[(line, terminus)]
+            except (ValueError, KeyError, TypeError):
+                errors["base"] = "invalid_selection"
+            else:
+                self._data.update({LINE: line, TERMINUS: terminus})
+                if self._data[MODE] == "departure":
+                    return await self.async_step_destination()
+                return await self._finish()
+        return self.async_show_form(
+            step_id="line",
+            data_schema=vol.Schema({
+                vol.Required(LINE): _select([
+                    {"value": json.dumps(pair, ensure_ascii=False), "label": f"{pair[0]} — {pair[1]}"}
+                    for pair in choices
+                ])
+            }),
+            errors=errors,
+        )
+
+    async def async_step_destination(self, user_input=None):
+        try:
+            stops = await self._client.journey(self._journey_id)
+        except (ClientError, TimeoutError, ParseError):
+            return self.async_abort(reason="cannot_connect")
+        origin_index = next((index for index, stop in enumerate(stops) if stop.id == self._data[STOP_ID]), None)
+        if origin_index is None:
+            return self.async_abort(reason="stop_not_in_journey")
+        destinations = {stop.id: stop.name for stop in stops[origin_index + 1:] if stop.id != self._data[STOP_ID]}
+        errors = {}
+        if user_input is not None:
+            destination_id = user_input[DESTINATION_ID]
+            if destination_id != "none" and destination_id not in destinations:
+                errors["base"] = "invalid_selection"
+            else:
+                self._data[DESTINATION_ID] = "" if destination_id == "none" else destination_id
+                self._data[DESTINATION_NAME] = destinations.get(destination_id, "")
+                return await self._finish()
+        return self.async_show_form(
+            step_id="destination",
+            data_schema=vol.Schema({
+                vol.Required(DESTINATION_ID, default="none"): _select(
+                    [{"value": "none", "label": "No destination"}]
+                    + [{"value": stop_id, "label": f"{name} ({stop_id})"} for stop_id, name in destinations.items()]
+                )
+            }),
+            errors=errors,
+        )
+
+    async def _finish(self):
+        identity = json.dumps([
+            self._data[STOP_ID], self._data[MODE], self._data[LINE],
+            self._data[TERMINUS], self._data.get(DESTINATION_ID, ""),
+        ], ensure_ascii=False)
+        await self.async_set_unique_id(identity)
+        self._abort_if_unique_id_configured()
+        title = f"{self._data[STOP_NAME]} {self._data[LINE]} → {self._data[TERMINUS]}"
+        return self.async_create_entry(title=title, data=self._data)
