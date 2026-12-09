@@ -119,6 +119,10 @@ async def test_coordinator_selects_next_and_handles_failed_journey():
         clock.now.return_value = datetime(2026, 12, 9, 8, 5, tzinfo=timezone.utc)
         data = await coordinator._async_update_data()
         assert data["duration"] == 13
+        assert data["scheduled_duration"] == 13
+        assert data["road_duration"] is None
+        assert data["traffic_adjustment_minutes"] == 0
+        assert data["journey_prediction_source"] == "timetable"
         assert data["arrival_stop_id"] == "2228"
         assert data["arrival_stop_name"] == ""
         assert data["predicted"].hour == 9 and data["predicted"].minute == 8
@@ -148,16 +152,38 @@ async def test_http_requests_and_sensor_attributes(monkeypatch, unused_tcp_port)
         seen["live"] = dict(request.query)
         return web.Response(text="[]")
 
+    async def route(request):
+        seen["route"] = request.match_info["coordinates"]
+        return web.json_response({"routes": [{"duration": 900}]})
+
+    async def google_route(request):
+        seen["google"] = dict(request.query)
+        return web.json_response({
+            "status": "OK",
+            "routes": [{"legs": [{"duration_in_traffic": {"value": 1200}}]}],
+        })
+
+    async def tomtom_route(request):
+        seen["tomtom"] = dict(request.query)
+        seen["tomtom_locations"] = request.match_info["locations"]
+        return web.json_response({"routes": [{"summary": {"travelTimeInSeconds": 1080}}]})
+
     app = web.Application()
     app.router.add_get("/", home)
     app.router.add_post("/Intercity/LineIndex", board)
     app.router.add_get("/Intercity/TransDetailIndex", journey)
     app.router.add_get("/Home/BusInLineIndex", live)
+    app.router.add_get("/route/v1/driving/{coordinates}", route)
+    app.router.add_get("/routing/1/calculateRoute/{locations}/json", tomtom_route)
+    app.router.add_get("/maps/api/directions/json", google_route)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", unused_tcp_port)
     await site.start()
     monkeypatch.setattr("custom_components.skt_departures.api.BASE_URL", f"http://127.0.0.1:{unused_tcp_port}")
+    monkeypatch.setattr("custom_components.skt_departures.api.ROUTING_URL", f"http://127.0.0.1:{unused_tcp_port}")
+    monkeypatch.setattr("custom_components.skt_departures.api.TOMTOM_ROUTING_URL", f"http://127.0.0.1:{unused_tcp_port}")
+    monkeypatch.setattr("custom_components.skt_departures.api.GOOGLE_DIRECTIONS_URL", f"http://127.0.0.1:{unused_tcp_port}/maps/api/directions/json")
     try:
         async with ClientSession() as session:
             client = SktClient(session)
@@ -169,6 +195,27 @@ async def test_http_requests_and_sensor_attributes(monkeypatch, unused_tcp_port)
             assert seen["journey"] == "6453851"
             assert await client.live_vehicles("90", "1101506") == []
             assert seen["live"] == {"lineCode": "90", "vehicleJournayRowId": "1101506"}
+            assert await client.route_duration(
+                JourneyStop("1247", "Start", "09:00", 46.25, 20.15),
+                JourneyStop("2228", "End", "09:13", 46.26, 20.16),
+            ) == 15
+            assert seen["route"] == "20.15,46.25;20.16,46.26"
+            assert await client.live_traffic_duration(
+                JourneyStop("1247", "Start", "09:00", 46.25, 20.15),
+                JourneyStop("2228", "End", "09:13", 46.26, 20.16),
+                "test-key",
+            ) == 18
+            assert seen["tomtom_locations"] == "46.25,20.15:46.26,20.16"
+            assert seen["tomtom"]["key"] == "test-key"
+            assert seen["tomtom"]["traffic"] == "true"
+            assert await client.google_live_traffic_duration(
+                JourneyStop("1247", "Start", "09:00", 46.25, 20.15),
+                JourneyStop("2228", "End", "09:13", 46.26, 20.16),
+                "google-test-key",
+            ) == 20
+            assert seen["google"]["departure_time"] == "now"
+            assert seen["google"]["traffic_model"] == "best_guess"
+            assert seen["google"]["key"] == "google-test-key"
     finally:
         await runner.cleanup()
 
@@ -181,6 +228,8 @@ async def test_http_requests_and_sensor_attributes(monkeypatch, unused_tcp_port)
         "predicted": datetime(2026, 12, 9, 8, 8, tzinfo=timezone.utc),
         "scheduled": datetime(2026, 12, 9, 8, 6, tzinfo=timezone.utc),
         "delay": "2 perc", "delay_minutes": 2, "journey_id": "6453851", "duration": 13,
+        "scheduled_duration": 13, "road_duration": None,
+        "traffic_adjustment_minutes": 0, "journey_prediction_source": "timetable",
     }
     coordinator.data["next_three"] = [
         {"scheduled": datetime(2026, 12, 9, 8, 6, tzinfo=timezone.utc),
@@ -203,6 +252,8 @@ async def test_http_requests_and_sensor_attributes(monkeypatch, unused_tcp_port)
     assert sensor.extra_state_attributes["has_reported_delay"] is True
     assert sensor.extra_state_attributes["arrival_stop_id"] == "2228"
     assert sensor.extra_state_attributes["arrival_stop_name"] == "Tarján"
+    assert sensor.extra_state_attributes["scheduled_duration"] == 13
+    assert sensor.extra_state_attributes["journey_prediction_source"] == "timetable"
     status = SktSensor(coordinator, entry, "status")
     assert status.native_value == "Late"
     assert status.icon == "mdi:clock-alert-outline"

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="52" fill="#102b46"/>
+  <path d="M52 182h142" fill="none" stroke="#38c6bd" stroke-linecap="round" stroke-width="8"/>
+  <path d="M91 182v-12m73 12v-12" fill="none" stroke="#38c6bd" stroke-linecap="round" stroke-width="8"/>
+  <circle cx="52" cy="182" r="8" fill="#f0b94b"/>
+  <circle cx="194" cy="182" r="8" fill="#f0b94b"/>
+  <text x="128" y="139" text-anchor="middle" fill="#f5f4ed"
+        font-family="Arial, Helvetica, sans-serif" font-size="58" font-weight="800" letter-spacing="-3">S<tspan fill="#38c6bd">Z</tspan>KT</text>
+  <path d="M82 153h92" stroke="#f0b94b" stroke-linecap="round" stroke-width="4"/>
+  <text x="128" y="215" text-anchor="middle" fill="#c6d6e0"
+        font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" letter-spacing="4">SZEGED</text>
+</svg>

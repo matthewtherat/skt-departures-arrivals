@@ -34,6 +34,21 @@
       "stop_not_in_journey": "The selected stop was not found in the journey details."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Journey traffic estimates",
+        "description": "Use public OSRM road routing and add a fixed traffic buffer to the timetable journey time.",
+        "data": {
+          "route_estimates": "Use road-route estimates",
+          "traffic_buffer_minutes": "Fixed traffic buffer",
+          "traffic_provider": "Live traffic provider",
+          "tomtom_api_key": "TomTom API key",
+          "google_api_key": "Google Maps API key"
+        }
+      }
+    }
+  },
   "entity": {
     "sensor": {
       "next": { "name": "Next departure or arrival" },

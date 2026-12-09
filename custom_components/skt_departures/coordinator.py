@@ -8,7 +8,9 @@ from aiohttp import ClientError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import SktClient
-from .const import DESTINATION_ID, DESTINATION_NAME, LINE, MODE, STOP_ID, TERMINUS
+from .const import (DESTINATION_ID, DESTINATION_NAME, LINE, MODE, ROUTE_ESTIMATES, STOP_ID, TERMINUS,
+                    GOOGLE_API_KEY, TOMTOM_API_KEY, TRAFFIC_BUFFER_MINUTES, TRAFFIC_PROVIDER,
+                    TRAFFIC_PROVIDER_GOOGLE, TRAFFIC_PROVIDER_TOMTOM)
 from .parser import ParseError, journey_duration, timed_rows
 
 _LOGGER = logging.getLogger(__name__)
@@ -87,7 +89,71 @@ class SktCoordinator(DataUpdateCoordinator):
         if destination_id := self.config.get(DESTINATION_ID):
             try:
                 stops = await self.client.journey(row.journey_id)
-                result["duration"] = journey_duration(stops, self.config[STOP_ID], destination_id)
+                scheduled_duration = journey_duration(stops, self.config[STOP_ID], destination_id)
+                traffic_buffer = max(0, int(self.config.get(TRAFFIC_BUFFER_MINUTES, 0) or 0))
+                road_duration = None
+                live_traffic_duration = None
+                origin = None
+                arrival = None
+                if self.config.get(ROUTE_ESTIMATES):
+                    origin = next((stop for stop in stops if stop.id == self.config[STOP_ID]), None)
+                    arrival = next((stop for stop in stops if stop.id == destination_id), None)
+                    if origin and arrival:
+                        road_duration = await self.client.route_duration(origin, arrival)
+                if (
+                    self.config.get(TRAFFIC_PROVIDER) == TRAFFIC_PROVIDER_GOOGLE
+                    and self.config.get(GOOGLE_API_KEY)
+                    and origin
+                    and arrival
+                ):
+                    try:
+                        live_traffic_duration = await self.client.google_live_traffic_duration(
+                            origin,
+                            arrival,
+                            self.config[GOOGLE_API_KEY],
+                        )
+                    except (ClientError, TimeoutError, ParseError, ValueError) as err:
+                        _LOGGER.debug("Google Maps live traffic unavailable: %s", err)
+
+                if (
+                    live_traffic_duration is None
+                    and self.config.get(TRAFFIC_PROVIDER) == TRAFFIC_PROVIDER_TOMTOM
+                    and self.config.get(TOMTOM_API_KEY)
+                    and origin
+                    and arrival
+                ):
+                    try:
+                        live_traffic_duration = await self.client.live_traffic_duration(
+                            origin,
+                            arrival,
+                            self.config[TOMTOM_API_KEY],
+                        )
+                    except (ClientError, TimeoutError, ParseError, ValueError) as err:
+                        _LOGGER.debug("TomTom live traffic unavailable: %s", err)
+
+                estimated_duration = scheduled_duration
+                if live_traffic_duration is not None:
+                    estimated_duration = live_traffic_duration
+                elif road_duration is not None:
+                    estimated_duration = max(scheduled_duration or 0, road_duration)
+                if estimated_duration is not None:
+                    estimated_duration += traffic_buffer
+                result["duration"] = estimated_duration
+                result["scheduled_duration"] = scheduled_duration
+                result["road_duration"] = road_duration
+                result["live_traffic_duration"] = live_traffic_duration
+                result["traffic_adjustment_minutes"] = (
+                    (estimated_duration - scheduled_duration)
+                    if scheduled_duration is not None and estimated_duration is not None
+                    else traffic_buffer
+                )
+                if live_traffic_duration is not None:
+                    provider = "google" if self.config.get(TRAFFIC_PROVIDER) == TRAFFIC_PROVIDER_GOOGLE else "tomtom"
+                    result["journey_prediction_source"] = f"live_traffic_{provider}"
+                elif road_duration is not None:
+                    result["journey_prediction_source"] = "road_route"
+                else:
+                    result["journey_prediction_source"] = "timetable"
                 result["arrival_stop_id"] = destination_id
                 result["arrival_stop_name"] = self.config.get(DESTINATION_NAME, "")
             except (ClientError, TimeoutError, ParseError) as err:

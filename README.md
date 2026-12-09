@@ -50,6 +50,29 @@ vehicle positions are not currently available. The integration therefore uses
 timetable delays only and labels this source as `timetable`. Live fields remain
 null until a public vehicle feed is configured.
 
+## Road and traffic estimates
+
+When an arrival stop is selected, integration options can enable public OSRM
+road routing. The integration sends the origin and arrival-stop coordinates from
+the journey-detail response to OSRM and compares the resulting road duration
+with the scheduled journey time. The estimated duration is the longer value,
+plus an optional fixed traffic buffer from 0 to 60 minutes.
+
+These values are exposed as `scheduled_duration`, `road_duration`,
+`traffic_adjustment_minutes`, and `journey_prediction_source` attributes.
+OSRM road duration is a route estimate, not live congestion data. Google Maps
+Directions can provide `duration_in_traffic` with a Google API key, and TomTom
+can provide live routing with a TomTom API key. Configure either provider under
+**Configure → Live traffic provider**.
+
+Both providers use car routing rather than SZKT vehicle-specific position data
+and serve as road-traffic adjustments. They fall back to OSRM or the timetable
+duration when the API key is missing or the provider request fails.
+
+The fixed
+traffic buffer is the conservative way to allow for actual road conditions;
+it should be set manually for the user's normal route and time of day.
+
 ## Verify a journey ID
 
 A journey ID is the numeric value passed to `GetTransDetail()` in the timetable

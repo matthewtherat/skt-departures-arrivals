@@ -10,7 +10,9 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import SktClient
-from .const import DESTINATION_ID, DESTINATION_NAME, DOMAIN, LINE, MODE, STOP_ID, STOP_NAME, TERMINUS
+from .const import (DESTINATION_ID, DESTINATION_NAME, DOMAIN, LINE, MODE, ROUTE_ESTIMATES, STOP_ID, STOP_NAME,
+                    TERMINUS, GOOGLE_API_KEY, TOMTOM_API_KEY, TRAFFIC_BUFFER_MINUTES, TRAFFIC_PROVIDER,
+                    TRAFFIC_PROVIDER_GOOGLE, TRAFFIC_PROVIDER_NONE, TRAFFIC_PROVIDER_TOMTOM)
 from .parser import ParseError
 
 
@@ -20,12 +22,54 @@ def _select(options: list[dict[str, str]]) -> selector.SelectSelector:
     )
 
 
+class SktOptionsFlow(config_entries.OptionsFlow):
+    def __init__(self, entry: config_entries.ConfigEntry) -> None:
+        self.entry = entry
+
+    async def async_step_init(self, user_input=None):
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema({
+                vol.Required(
+                    ROUTE_ESTIMATES,
+                    default=self.entry.options.get(ROUTE_ESTIMATES, False),
+                ): bool,
+                vol.Required(
+                    TRAFFIC_BUFFER_MINUTES,
+                    default=self.entry.options.get(TRAFFIC_BUFFER_MINUTES, 0),
+                ): vol.All(vol.Coerce(int), vol.Range(min=0, max=60)),
+                vol.Required(
+                    TRAFFIC_PROVIDER,
+                    default=self.entry.options.get(TRAFFIC_PROVIDER, TRAFFIC_PROVIDER_NONE),
+                ): vol.In({
+                    TRAFFIC_PROVIDER_NONE: "No live traffic",
+                    TRAFFIC_PROVIDER_GOOGLE: "Google Maps live traffic",
+                    TRAFFIC_PROVIDER_TOMTOM: "TomTom live traffic",
+                }),
+                vol.Optional(
+                    TOMTOM_API_KEY,
+                    default=self.entry.options.get(TOMTOM_API_KEY, ""),
+                ): str,
+                vol.Optional(
+                    GOOGLE_API_KEY,
+                    default=self.entry.options.get(GOOGLE_API_KEY, ""),
+                ): str,
+            }),
+        )
+
+
 class SktConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     def __init__(self) -> None:
         self._data: dict[str, str] = {}
         self._journey_id = ""
+
+    @staticmethod
+    def async_get_options_flow(config_entry):
+        return SktOptionsFlow(config_entry)
 
     @property
     def _client(self) -> SktClient:

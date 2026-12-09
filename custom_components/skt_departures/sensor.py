@@ -95,6 +95,11 @@ class SktSensor(CoordinatorEntity, SensorEntity):
             attributes["destination_name"] = self._entry.data[DESTINATION_NAME]
             attributes["arrival_stop_id"] = self._entry.data[DESTINATION_ID]
             attributes["arrival_stop_name"] = self._entry.data[DESTINATION_NAME]
+            attributes["scheduled_duration"] = data.get("scheduled_duration")
+            attributes["road_duration"] = data.get("road_duration")
+            attributes["live_traffic_duration"] = data.get("live_traffic_duration")
+            attributes["traffic_adjustment_minutes"] = data.get("traffic_adjustment_minutes")
+            attributes["journey_prediction_source"] = data.get("journey_prediction_source", "timetable")
         if data:
             attributes.update({
                 "scheduled_time": data["scheduled"].isoformat(),
@@ -181,7 +186,7 @@ class SktDepartureSensor(CoordinatorEntity, SensorEntity):
             "delay_minutes": delay,
             "journey_id": row.journey_id,
             "prediction_source": departure["prediction_source"],
-            "traffic_adjustment_minutes": None,
+            "traffic_adjustment_minutes": data.get("traffic_adjustment_minutes") if (data := self.coordinator.data) else None,
             "vehicle_registration": vehicle.registration_number if vehicle else None,
             "vehicle_bus_id": vehicle.bus_id if vehicle else None,
             "vehicle_stop_area": vehicle.stop_area_name if vehicle else None,
