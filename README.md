@@ -43,6 +43,9 @@ becomes 3rd. The status is `Late` for a reported positive
 delay, `On time` for a reported zero or negative delay, and `Unknown` when
 no parseable delay is available. An optional arrival stop adds the scheduled
 direct-journey duration from the departure stop and an estimated arrival time.
+The **Scheduled segment duration** sensor shows the unsupplemented schedule.
+The **Estimated arrival including delay** sensor starts from the 1st service's
+predicted departure and adds the selected journey duration, counting delay once.
 if there is no matching upcoming service, the sensors are unknown. Journey
 estimates are unavailable if the selected arrival stop is not on the next
 journey. Transfers and journeys in reverse order are not supported.

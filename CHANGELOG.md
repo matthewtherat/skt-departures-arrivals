@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5 — 2026-12-09
+
+- Renamed the journey duration entity to **Scheduled segment duration**.
+- Added **Estimated arrival including delay** for the 1st/next departure.
+- Ensured timetable/live departure delay is applied once, not double-counted.
+
 ## 1.0.4 — 2026-12-09
 
 - Merged exact duplicate stop IDs that share the same name and coordinates.

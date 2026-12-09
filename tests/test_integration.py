@@ -310,6 +310,10 @@ async def test_http_requests_and_sensor_attributes(monkeypatch, unused_tcp_port)
     assert sensor.extra_state_attributes["has_reported_delay"] is True
     assert sensor.extra_state_attributes["arrival_stop_id"] == "2228"
     assert sensor.extra_state_attributes["arrival_stop_name"] == "Tarján"
+    duration = SktSensor(coordinator, entry, "duration")
+    assert duration.native_value == 13
+    delayed = SktSensor(coordinator, entry, "arrival_delayed")
+    assert delayed.native_value == datetime(2026, 12, 9, 8, 21, tzinfo=timezone.utc)
     assert sensor.extra_state_attributes["scheduled_duration"] == 13
     assert sensor.extra_state_attributes["journey_prediction_source"] == "timetable"
     status = SktSensor(coordinator, entry, "status")

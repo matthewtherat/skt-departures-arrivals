@@ -26,7 +26,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
     kinds = []
     if entry.data.get(DESTINATION_ID):
-        kinds += ["duration", "arrival"]
+        kinds += ["duration", "arrival", "arrival_delayed"]
     entities = [SktSensor(coordinator, entry, kind) for kind in kinds]
     entities += [SktDepartureSensor(coordinator, entry, index) for index in range(3)]
     async_add_entities(entities)
@@ -46,7 +46,7 @@ class SktSensor(CoordinatorEntity, SensorEntity):
             name=entry.title,
             manufacturer="SZKT",
         )
-        if kind in ("next", "arrival"):
+        if kind in ("next", "arrival", "arrival_delayed"):
             self._attr_device_class = SensorDeviceClass.TIMESTAMP
         elif kind in ("minutes", "duration", "departures"):
             self._attr_native_unit_of_measurement = UnitOfTime.MINUTES
@@ -74,7 +74,9 @@ class SktSensor(CoordinatorEntity, SensorEntity):
         if duration is None:
             return None
         if self._kind == "duration":
-            return duration
+            return data["scheduled_duration"]
+        if self._kind == "arrival_delayed":
+            return data["predicted"].astimezone(timezone.utc) + timedelta(minutes=duration)
         return data["predicted"].astimezone(timezone.utc) + timedelta(minutes=duration)
 
     @property

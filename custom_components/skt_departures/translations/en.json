@@ -58,8 +58,9 @@
       "departure_1": { "name": "1st departure" },
       "departure_2": { "name": "2nd departure" },
       "departure_3": { "name": "3rd departure" },
-      "duration": { "name": "Scheduled journey time" },
-      "arrival": { "name": "Estimated destination arrival" }
+      "duration": { "name": "Scheduled segment duration" },
+      "arrival": { "name": "Estimated destination arrival" },
+      "arrival_delayed": { "name": "Estimated arrival including delay" }
     }
   }
 }
