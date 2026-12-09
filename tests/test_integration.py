@@ -10,7 +10,7 @@ import pytest
 
 from custom_components.skt_departures.api import SktClient
 from custom_components.skt_departures.config_flow import SktConfigFlow
-from custom_components.skt_departures.const import DESTINATION_ID, LINE, MODE, STOP_ID, STOP_NAME, TERMINUS
+from custom_components.skt_departures.const import ALL_LINES, DESTINATION_ID, LINE, MODE, STOP_ID, STOP_NAME, TERMINUS
 from custom_components.skt_departures.coordinator import SktCoordinator
 from custom_components.skt_departures.parser import (
     BoardRow, JourneyStop, LiveVehicle, ParseError, Stop, journey_duration, parse_board,
@@ -81,6 +81,40 @@ def test_midnight_and_delay():
     assert parsed[1][1].isoformat() == "2026-12-09T00:05:00+01:00"
     assert timed_rows(rows[1:], datetime(2026, 12, 8, 22, 59, tzinfo=timezone.utc))[0][1].day == 9
     assert journey_duration([JourneyStop("a", "A", "23:58"), JourneyStop("b", "B", "00:05")], "a", "b") == 7
+
+
+def test_all_lines_coordinator_matching():
+    rows = parse_board("""
+    <table id="stationLines"><tbody>
+    <tr onclick="GetTransDetail('1')"><td class="time">09:00</td><td class="line">10</td><td class="station">Fecske</td></tr>
+    <tr onclick="GetTransDetail('2')"><td class="time">09:02</td><td class="line">90</td><td class="station">Vasútállomás</td></tr>
+    <tr onclick="GetTransDetail('3')"><td class="time">09:04</td><td class="line">10F</td><td class="station">Fecske</td></tr>
+    </tbody></table>
+    """)
+    now = datetime(2026, 12, 9, 7, 55, tzinfo=timezone.utc)
+    timed = timed_rows(rows, now)
+    matches = [
+        (row, scheduled, predicted)
+        for row, scheduled, predicted in timed
+        if (ALL_LINES == ALL_LINES or row.line == ALL_LINES)
+        and (ALL_LINES == ALL_LINES or row.terminus == ALL_LINES)
+        and predicted.astimezone(timezone.utc) >= now
+    ]
+    assert [row.line for row, _, _ in matches] == ["10", "90", "10F"]
+
+
+def test_mixed_line_choices():
+    html = """
+    <table id="stationLines"><tbody>
+    <tr onclick="GetTransDetail('1')"><td class="time">09:00</td><td class="line">10</td><td class="station">Fecske</td></tr>
+    <tr onclick="GetTransDetail('2')"><td class="time">09:02</td><td class="line">10F</td><td class="station">Fecske</td></tr>
+    <tr onclick="GetTransDetail('3')"><td class="time">09:04</td><td class="line">X10</td><td class="station">Fecske</td></tr>
+    <tr onclick="GetTransDetail('4')"><td class="time">09:06</td><td class="line">90</td><td class="station">Vasútállomás</td></tr>
+    </tbody></table>
+    """
+    rows = parse_board(html)
+    choices = {(row.line, row.terminus): row.journey_id for row in reversed(rows)}
+    assert set(choices) == {("10", "Fecske"), ("10F", "Fecske"), ("X10", "Fecske"), ("90", "Vasútállomás")}
 
 
 @pytest.mark.asyncio

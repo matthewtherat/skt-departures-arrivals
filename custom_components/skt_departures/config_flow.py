@@ -10,7 +10,7 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import SktClient
-from .const import (DESTINATION_ID, DESTINATION_NAME, DOMAIN, LINE, MODE, ROUTE_ESTIMATES, STOP_ID, STOP_NAME,
+from .const import (ALL_LINES, DESTINATION_ID, DESTINATION_NAME, DOMAIN, LINE, MODE, ROUTE_ESTIMATES, STOP_ID, STOP_NAME,
                     TERMINUS, GOOGLE_API_KEY, TOMTOM_API_KEY, TRAFFIC_BUFFER_MINUTES, TRAFFIC_PROVIDER,
                     TRAFFIC_PROVIDER_GOOGLE, TRAFFIC_PROVIDER_NONE, TRAFFIC_PROVIDER_TOMTOM)
 from .parser import ParseError
@@ -114,19 +114,26 @@ class SktConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
         if user_input is not None:
             try:
-                line, terminus = json.loads(user_input[LINE])
-                self._journey_id = choices[(line, terminus)]
+                selection = json.loads(user_input[LINE])
+                if selection == [ALL_LINES, ALL_LINES]:
+                    line, terminus = ALL_LINES, ALL_LINES
+                    self._journey_id = ""
+                else:
+                    line, terminus = selection
+                    self._journey_id = choices[(line, terminus)]
             except (ValueError, KeyError, TypeError):
                 errors["base"] = "invalid_selection"
             else:
                 self._data.update({LINE: line, TERMINUS: terminus})
-                if self._data[MODE] == "departure":
+                if self._data[MODE] == "departure" and line != ALL_LINES:
                     return await self.async_step_destination()
                 return await self._finish()
         return self.async_show_form(
             step_id="line",
             data_schema=vol.Schema({
                 vol.Required(LINE): _select([
+                    {"value": json.dumps([ALL_LINES, ALL_LINES]), "label": "All lines"}
+                ] + [
                     {"value": json.dumps(pair, ensure_ascii=False), "label": f"{pair[0]} — {pair[1]}"}
                     for pair in choices
                 ])
@@ -170,5 +177,9 @@ class SktConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         ], ensure_ascii=False)
         await self.async_set_unique_id(identity)
         self._abort_if_unique_id_configured()
-        title = f"SZKT Megállóóra: {self._data[STOP_NAME]} {self._data[LINE]} → {self._data[TERMINUS]}"
+        title = (
+            f"SZKT Megállóóra: {self._data[STOP_NAME]} — All lines"
+            if self._data[LINE] == ALL_LINES
+            else f"SZKT Megállóóra: {self._data[STOP_NAME]} {self._data[LINE]} → {self._data[TERMINUS]}"
+        )
         return self.async_create_entry(title=title, data=self._data)

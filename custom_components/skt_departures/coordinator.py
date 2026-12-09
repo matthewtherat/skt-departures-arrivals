@@ -8,7 +8,7 @@ from aiohttp import ClientError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import SktClient
-from .const import (DESTINATION_ID, DESTINATION_NAME, LINE, MODE, ROUTE_ESTIMATES, STOP_ID, TERMINUS,
+from .const import (ALL_LINES, DESTINATION_ID, DESTINATION_NAME, LINE, MODE, ROUTE_ESTIMATES, STOP_ID, TERMINUS,
                     GOOGLE_API_KEY, TOMTOM_API_KEY, TRAFFIC_BUFFER_MINUTES, TRAFFIC_PROVIDER,
                     TRAFFIC_PROVIDER_GOOGLE, TRAFFIC_PROVIDER_TOMTOM)
 from .parser import ParseError, journey_duration, timed_rows
@@ -29,8 +29,8 @@ class SktCoordinator(DataUpdateCoordinator):
             matches = [
                 (row, scheduled, predicted)
                 for row, scheduled, predicted in timed_rows(rows, now)
-                if row.line == self.config[LINE]
-                and row.terminus == self.config[TERMINUS]
+                if (self.config[LINE] == ALL_LINES or row.line == self.config[LINE])
+                and (self.config[TERMINUS] == ALL_LINES or row.terminus == self.config[TERMINUS])
                 and predicted.astimezone(timezone.utc) >= now
             ]
             if not matches:

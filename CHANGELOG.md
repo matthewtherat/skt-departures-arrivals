@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3 — 2026-12-09
+
+- Added an **All lines** stop option for mixed bus and trolleybus departures.
+- Kept specific line/direction entries compatible with existing installations.
+- Added mixed-line and Fecske stop coverage.
+
 ## 1.0.2 — 2026-12-09
 
 - Renamed departure entities to **1st departure**, **2nd departure**, and **3rd departure**.
