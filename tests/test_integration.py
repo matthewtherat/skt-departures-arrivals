@@ -240,8 +240,10 @@ async def test_http_requests_and_sensor_attributes(monkeypatch, unused_tcp_port)
     departure = SktDepartureSensor(coordinator, entry, 0)
     with patch("custom_components.skt_departures.sensor.dt_util.utcnow", return_value=datetime(2026, 12, 9, 8, 5, tzinfo=timezone.utc)):
         assert departure.native_value == datetime(2026, 12, 9, 8, 8, tzinfo=timezone.utc)
-        assert departure.extra_state_attributes["slot"] == "next"
+        assert departure.extra_state_attributes["slot"] == "1st"
         assert departure.extra_state_attributes["line"] == "10"
+        assert departure.extra_state_attributes["bus_number"] == "10"
+        assert departure.extra_state_attributes["departure_time"] == "2026-12-09T08:08:00+00:00"
         assert departure.extra_state_attributes["direction"] == "Tarján"
         assert departure.extra_state_attributes["delay_minutes"] == 2
         assert departure.extra_state_attributes["prediction_source"] == "timetable"

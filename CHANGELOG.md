@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 — 2026-12-09
+
+- Renamed departure entities to **1st departure**, **2nd departure**, and **3rd departure**.
+- Added explicit automation attributes: `bus_number`, `departure_time`, and `scheduled_time`.
+- Improved attribute visibility and stable 1st/2nd/3rd slot values.
+
 ## 1.0.1 — 2026-12-09
 
 - Changed Next, Following, and Later sensors to use the predicted departure timestamp as their state.

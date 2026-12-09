@@ -6,5 +6,5 @@
   "documentation": "https://github.com/matthewtherat/skt-departures-arrivals",
   "integration_type": "service",
   "iot_class": "cloud_polling",
-  "version": "1.0.1"
+  "version": "1.0.2"
 }

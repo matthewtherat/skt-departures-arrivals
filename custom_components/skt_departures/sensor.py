@@ -183,14 +183,17 @@ class SktDepartureSensor(CoordinatorEntity, SensorEntity):
         vehicle = departure["vehicles"][0] if departure["vehicles"] else None
         seconds = (departure["predicted"].astimezone(timezone.utc) - dt_util.utcnow()).total_seconds()
         attributes.update({
-            "slot": ("next", "following", "later")[self._index],
+            "slot": ("1st", "2nd", "3rd")[self._index],
             "departure_stop": self._entry.data[STOP_NAME],
             "departure_stop_id": self._entry.data[STOP_ID],
             "line": row.line,
+            "bus_number": row.line,
             "direction": row.terminus,
             "minutes_until": max(0, ceil(seconds / 60)),
             "scheduled_departure": departure["scheduled"].isoformat(),
+            "scheduled_time": departure["scheduled"].isoformat(),
             "predicted_departure": departure["predicted"].isoformat(),
+            "departure_time": departure["predicted"].isoformat(),
             "status": status,
             "delay_minutes": delay,
             "journey_id": row.journey_id,

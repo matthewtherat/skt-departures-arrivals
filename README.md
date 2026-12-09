@@ -21,22 +21,23 @@ a selection, remove the entry and add it again.
 
 ## Sensors
 
-Each entry provides separate **Next departure**, **Following departure**, and
-**Later departure** sensors. The state of each sensor is its predicted
+Each entry provides separate **1st departure**, **2nd departure**, and
+**3rd departure** sensors. These names keep them ordered in Home Assistant
+device screens, which generally sort entities alphabetically. The state of each sensor is its predicted
 departure timestamp. Automation users can rely on these attributes:
 
-- `slot`: `next`, `following`, or `later`
+- `slot`: `1st`, `2nd`, or `3rd`
 - `departure_stop` and `departure_stop_id`
-- `line` and `direction`
+- `line`, `bus_number`, and `direction`
 - `minutes_until`
-- `scheduled_departure` and `predicted_departure`
+- `scheduled_departure`, `scheduled_time`, `predicted_departure`, and `departure_time`
 - `status`, `delay_minutes`, and `journey_id`
 - `arrival_stop`, `arrival_stop_id`, and `estimated_arrival`
 - `prediction_source` and vehicle position fields when available
 
-The slots rotate together after each 60-second refresh. When the next trip
-passes, Following becomes Next, Later becomes Following, and the first newly
-available trip becomes Later. The status is `Late` for a reported positive
+The slots rotate together after each 60-second refresh. When the 1st trip
+passes, 2nd becomes 1st, 3rd becomes 2nd, and the first newly available trip
+becomes 3rd. The status is `Late` for a reported positive
 delay, `On time` for a reported zero or negative delay, and `Unknown` when
 no parseable delay is available. An optional arrival stop adds the scheduled
 direct-journey duration from the departure stop and an estimated arrival time.
