@@ -146,7 +146,7 @@ class SktDepartureSensor(CoordinatorEntity, SensorEntity):
         self._index = index
         self._attr_unique_id = f"{entry.entry_id}_departure_{index + 1}"
         self._attr_translation_key = f"departure_{index + 1}"
-        self._attr_native_unit_of_measurement = UnitOfTime.MINUTES
+        self._attr_device_class = SensorDeviceClass.TIMESTAMP
         self._attr_icon = "mdi:bus-clock"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
@@ -168,8 +168,7 @@ class SktDepartureSensor(CoordinatorEntity, SensorEntity):
         departure = self._departure()
         if departure is None:
             return None
-        seconds = (departure["predicted"].astimezone(timezone.utc) - dt_util.utcnow()).total_seconds()
-        return max(0, ceil(seconds / 60))
+        return departure["predicted"].astimezone(timezone.utc)
 
     @property
     def extra_state_attributes(self):

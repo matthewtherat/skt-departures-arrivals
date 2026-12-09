@@ -22,8 +22,8 @@ a selection, remove the entry and add it again.
 ## Sensors
 
 Each entry provides separate **Next departure**, **Following departure**, and
-**Later departure** sensors. The state of each sensor is its countdown in
-minutes. Automation users can rely on these attributes:
+**Later departure** sensors. The state of each sensor is its predicted
+departure timestamp. Automation users can rely on these attributes:
 
 - `slot`: `next`, `following`, or `later`
 - `departure_stop` and `departure_stop_id`

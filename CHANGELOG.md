@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 — 2026-12-09
+
+- Changed Next, Following, and Later sensors to use the predicted departure timestamp as their state.
+- Kept countdown, stop, line, direction, status, delay, journey, and arrival details in automation attributes.
+- Renamed departure slots and removed duplicate legacy entities.
+
+## 1.0.0 — 2026-12-09
 
 - Renamed departure slots to **Next departure**, **Following departure**, and **Later departure**.
 - Added stable automation attributes for line, direction, countdown, scheduled/predicted departure, delay, journey ID, and arrival estimate.
